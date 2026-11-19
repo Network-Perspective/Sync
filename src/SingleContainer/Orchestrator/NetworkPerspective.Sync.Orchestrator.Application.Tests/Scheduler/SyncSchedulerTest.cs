@@ -160,6 +160,42 @@ public class SyncSchedulerTest
     public class Schedule : SyncSchedulerTest
     {
         [Fact]
+        public async Task ShouldCreateMissingJobAndTrigger()
+        {
+            var connectorId = Guid.NewGuid();
+            var syncScheduler = new SyncScheduler(_schedulerFactory, _jobDetailFactory, _defaultOptions, _logger);
+
+            await syncScheduler.ScheduleAsync(connectorId);
+
+            (await _scheduler.CheckExists(new JobKey(connectorId.ToString()))).Should().BeTrue();
+            (await syncScheduler.IsScheduledAsync(connectorId)).Should().BeTrue();
+            await _scheduler.Start();
+            await syncScheduler.TriggerNowAsync(connectorId);
+            SpinWait.SpinUntil(() => TestableJob.ExecutedJobs.Contains(connectorId.ToString()), TimeoutInMs).Should().BeTrue();
+        }
+
+        [Fact]
+        public async Task ShouldResumeExistingScheduleWithoutReplacingIt()
+        {
+            var connectorId = Guid.NewGuid();
+            const string originalCron = "0 0 3 * * ?";
+            var originalScheduler = new SyncScheduler(_schedulerFactory, _jobDetailFactory, CreateOptions(originalCron), _logger);
+            await originalScheduler.AddOrReplaceAsync(connectorId);
+            var triggerKey = new TriggerKey(connectorId.ToString());
+            var originalTrigger = await _scheduler.GetTrigger(triggerKey);
+            var syncScheduler = new SyncScheduler(_schedulerFactory, _jobDetailFactory, _defaultOptions, _logger);
+
+            await syncScheduler.ScheduleAsync(connectorId);
+            await syncScheduler.ScheduleAsync(connectorId);
+
+            var trigger = (ICronTrigger)await _scheduler.GetTrigger(triggerKey);
+            trigger.CronExpressionString.Should().Be(originalCron);
+            trigger.StartTimeUtc.Should().Be(originalTrigger.StartTimeUtc);
+            (await syncScheduler.IsScheduledAsync(connectorId)).Should().BeTrue();
+            (await _scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup())).Should().ContainSingle();
+        }
+
+        [Fact]
         public async Task ShouldTriggerWithCorrectNetworkId()
         {
             // Arrange
