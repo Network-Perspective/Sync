@@ -60,9 +60,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: ovh-publish
+    outputs:
+      publication_attempt: ${{ steps.images.outputs.publication_attempt }}
     env:
-      OVH_REGISTRY_HOST: ${{ vars.OVH_REGISTRY_HOST }}
-      OVH_REGISTRY_PROJECT: ${{ vars.OVH_REGISTRY_PROJECT }}
+      OVH_REGISTRY_HOST: ${{ secrets.OVH_REGISTRY_HOST }}
+      OVH_REGISTRY_PROJECT: ${{ secrets.OVH_REGISTRY_PROJECT }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -71,18 +73,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import os, re
-          host = os.environ['OVH_REGISTRY_HOST']
-          project = os.environ['OVH_REGISTRY_PROJECT']
-          label = r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?'
-          if len(host) > 253 or not re.fullmatch(rf'{label}(?:\.{label})+', host):
-              raise SystemExit('OVH_REGISTRY_HOST must be a bare lowercase DNS hostname, without scheme, port or path')
-          if not re.fullmatch(r'[a-z0-9]+(?:[._-][a-z0-9]+)*', project) or len(project) > 128:
-              raise SystemExit('OVH_REGISTRY_PROJECT must be one lowercase registry project name')
-          if not re.fullmatch(r'[0-9a-f]{40}', os.environ['GITHUB_SHA']):
-              raise SystemExit('Invalid source SHA')
-          PY
+          label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+          [[ ${#OVH_REGISTRY_HOST} -le 253 && "$OVH_REGISTRY_HOST" =~ ^$label(\.$label)+$ ]]
+          [[ ${#OVH_REGISTRY_PROJECT} -le 128 && "$OVH_REGISTRY_PROJECT" =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]]
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           docker buildx version
       - name: Log in with the scoped OVH robot
@@ -98,6 +92,7 @@ jobs:
           printf '%s' "$OVH_REGISTRY_PASSWORD" | docker login "$OVH_REGISTRY_HOST" \
             --username "$OVH_REGISTRY_USERNAME" --password-stdin
       - name: Build and push only the two OVH runtime images
+        id: images
         shell: bash
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/ovh-docker-config
@@ -119,21 +114,13 @@ jobs:
               --label "org.opencontainers.image.revision=$GITHUB_SHA" \
               --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
               --metadata-file "$RUNNER_TEMP/$image-metadata.json" "${build_args[@]}" src
-            python3 - "$repository" "$RUNNER_TEMP/$image-metadata.json" "receipts/$image.json" <<'PY'
-          import json, os, re, sys
-          repository, metadata_path, receipt_path = sys.argv[1:]
-          with open(metadata_path) as stream:
-              digest = json.load(stream).get('containerimage.digest', '')
-          if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
-              raise SystemExit('Missing immutable image digest from buildx')
-          receipt = {'repository': repository, 'digest': digest, 'sourceSHA': os.environ['GITHUB_SHA']}
-          with open(receipt_path, 'w') as stream:
-              json.dump(receipt, stream, indent=2)
-              stream.write('\n')
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
-              stream.write(f"`{repository}@{digest}` — source `{receipt['sourceSHA']}`\n\n")
-          PY
+            # Public artifacts deliberately omit the registry and repository location.
+            digest=$(jq -er '.["containerimage.digest"] | select(type == "string") | select(test("^sha256:[0-9a-f]{64}$"))' "$RUNNER_TEMP/$image-metadata.json")
+            jq -n --arg image "$image" --arg digest "$digest" --arg sourceSHA "$GITHUB_SHA" \
+              '{image: $image, digest: $digest, sourceSHA: $sourceSHA}' > "receipts/$image.json"
+            printf '`%s@%s` — source `%s`\n\n' "$image" "$digest" "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
           done
+          echo "publication_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - name: Save immutable digest receipts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -151,3 +138,23 @@ jobs:
             docker logout "$OVH_REGISTRY_HOST" || true
             rm -rf -- "$DOCKER_CONFIG"
           fi
+
+  notify:
+    needs: publish
+    if: github.ref == 'refs/heads/ovh/main' && github.event_name != 'pull_request'
+    environment: ovh-release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Notify deployment workflow of the successful publication
+        env:
+          GH_TOKEN: ${{ secrets.DEPLOY_DISPATCH_TOKEN }}
+          DEPLOY_REPOSITORY: ${{ secrets.DEPLOY_REPOSITORY }}
+          DEPLOY_WORKFLOW: ${{ secrets.DEPLOY_WORKFLOW }}
+          PUBLICATION_ATTEMPT: ${{ needs.publish.outputs.publication_attempt }}
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" && test -n "$DEPLOY_REPOSITORY" && test -n "$DEPLOY_WORKFLOW"
+          gh api --method POST "repos/$DEPLOY_REPOSITORY/actions/workflows/$DEPLOY_WORKFLOW/dispatches" \
+            -f ref=main -f "inputs[source_run_id]=$GITHUB_RUN_ID" \
+            -f "inputs[source_attempt]=$PUBLICATION_ATTEMPT" >/dev/null

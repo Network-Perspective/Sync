@@ -88,13 +88,40 @@ Unchanged build inputs: repository **`src/` is the Docker context**, `src/Orches
 
 `.github/workflows/ovh-images.yml` is **review-only, not run**. It targets pushes/PRs to `ovh/main` and manual dispatch. Four scoped test projects plus opt-in synthetic PostgreSQL gate publication. Unlike local dependency preparation, CI restore enables transitive moderate/high/critical NuGet auditing and treats restore warnings as errors. Audit failures must be resolved, not bypassed. It does not claim full-solution/customer-provider acceptance.
 
-Publication requires successful tests, exact `refs/heads/ovh/main`, a non-PR event and GitHub environment **`ovh-publish`**. Configure that protected environment for owner approval and `ovh/main` only; protect branch/workflow changes. Supply variables `OVH_REGISTRY_HOST` (bare lowercase DNS hostname, no scheme/path/port) and `OVH_REGISTRY_PROJECT` (one lowercase project name), and environment secrets `OVH_REGISTRY_USERNAME` / `OVH_REGISTRY_PASSWORD` for a project-scoped push robot. No Azure/ACR, GitOps, cloud-admin or Kubernetes credentials.
+Publication requires successful tests, exact `refs/heads/ovh/main`, a non-PR event and GitHub environment **`ovh-publish`**. Restrict that environment to `ovh/main` and protect branch/workflow changes; omit required reviewers/wait timers for the owner-selected unattended release route. Supply environment **secrets** `OVH_REGISTRY_HOST` (bare lowercase DNS hostname), `OVH_REGISTRY_PROJECT` (one project name), `OVH_REGISTRY_USERNAME` and `OVH_REGISTRY_PASSWORD` for a project-scoped push robot. Host/project are intentionally secrets too, so GitHub masks their values in logs. This job receives no deployment-repository, cloud-admin or Kubernetes write credentials.
 
-The native buildx draft pushes only `<host>/<project>/{orchestrator,sync-worker}`, `linux/amd64`, unique `sha-<source SHA>-<run ID>-<attempt>` tags plus OCI source/revision labels. Password enters `docker login` via stdin, not build args; Docker auth lives outside the build context and is removed in an always-cleanup step. Each successful image has a JSON receipt with `repository`, immutable `digest`, `sourceSHA`; the pair is saved as an immutable-named artifact. An interrupted second build can leave the first image published; this is not deployment approval. No Git tag, CLI release, legacy infrastructure file or Argo update occurs.
+The native buildx draft pushes only `<host>/<project>/{orchestrator,sync-worker}`, `linux/amd64`, unique `sha-<source SHA>-<run ID>-<attempt>` tags plus OCI source/revision labels. Password enters `docker login` via stdin, not build args; Docker auth lives outside the build context and is removed in an always-cleanup step. Each successful image has a public JSON receipt containing only `image` (`orchestrator` or `sync-worker`), immutable `digest`, and `sourceSHA`; the pair is saved as an immutable-named artifact for 30 days. Receipts and summaries omit registry/repository locations. Raw buildx metadata is not uploaded; secret masking does not sanitize artifacts. An interrupted second build can leave the first image published; this is not deployment approval. Publication itself makes no Git tag, CLI release, legacy infrastructure file or Argo update. A separate notification job signals the deployment workflow only after the complete publication succeeds.
 
 Only the inherited GitHub all-push workflow trigger was narrowed to exclude `ovh/**` branches while preserving all other branches and all tags. `cli-release.yml` and Azure pipeline contents are unchanged; never push/mirror `cli*` tags to obtain OVH images. References reviewed: `azure-pipelines-connectors-{build-and-test,publish-stage,publish-prod}.yml`.
 
 Validation: YAML parse, all embedded Bash syntax, SHA-pin/branch/permissions assertions and synthetic validation/receipt checks; actual GitHub CI, NuGet security gate, Docker image builds, registry auth/push and digest download are **unrun**. `actionlint` was not installed. Checkout pin was owner-approved; additional action commit pins were verified from public [setup-dotnet v4.3.1](https://github.com/actions/setup-dotnet/releases/tag/v4.3.1) and [upload-artifact v4.6.2](https://github.com/actions/upload-artifact/releases/tag/v4.6.2). No publication authorization follows from this file existing.
+
+## Deployment notification
+
+This public repository builds and publishes images; deployment logic and configuration belong in
+the destination repository. There are no deployment scripts or infrastructure checkouts here.
+After both images and their receipts are published, `notify` dispatches the configured workflow
+with only `source_run_id` and `source_attempt`. The attempt is an output of the successful publish
+job, so retrying a failed notification still identifies the original receipt pair.
+
+Configure environment **`ovh-release`**, restricted to `ovh/main`, with these secrets:
+
+- `DEPLOY_REPOSITORY`: destination `owner/repository`.
+- `DEPLOY_WORKFLOW`: destination workflow filename or numeric ID.
+- `DEPLOY_DISPATCH_TOKEN`: dedicated fine-grained token with **Actions read/write** only on that
+  destination. No Contents/Pull requests write permission is needed in this public workflow.
+
+The destination workflow must exist on its `main` default branch before notification is enabled.
+It independently verifies the publishing run and consumes its receipts. Dispatch acceptance does
+**not** mean deployment succeeded; deployment status and permissions are managed at the destination.
+For unattended operation, neither publishing nor notification environments should require reviewers
+or wait timers. Protect `ovh/main` and workflow changes; never expose these secrets to fork/PR jobs.
+
+Move host/project values from GitHub Variables to Secrets before using this version. Remove the
+former deployment-write token from this repository after configuring the dispatch credential.
+Do not upload raw Docker metadata or add destination details to public documentation. GitHub log
+masking is a guardrail, not a guarantee against transformed/encoded values; review the first run's
+logs and artifacts. Previously published logs/artifacts/history require separate cleanup if needed.
 
 ## Scoped files and evidence
 
