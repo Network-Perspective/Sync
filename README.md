@@ -51,5 +51,19 @@ Due to simplicity it can be easily deployed in any major cloud like Azure, GCP, 
 ## SaaS
 Network Perpsective hosts connectors within own Azure cloud infrastructure - the easiest way to go is just to authorize them, this takes just a few minutes and can be done from within the Network Perspective App admin panel. 
 
+## Development
+
+Use the .NET 10 SDK. Projects, container builds, CI and NSwag code generation target .NET 10.
+
+```sh
+dotnet restore src/NetworkPerspective.Sync.sln --force-evaluate --no-http-cache \
+  -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror
+dotnet build src/NetworkPerspective.Sync.sln --configuration Release --no-restore
+dotnet test src/NetworkPerspective.Sync.sln --configuration Release --no-build --filter 'SkipInCi!=true'
+dotnet format src/NetworkPerspective.Sync.sln --verify-no-changes --no-restore
+```
+
+The audit fails on every vulnerability severity and on restore/audit feed failures. Live integration tests require their own credentials or explicit local-container opt-in; see [OVH compatibility checks](docs/ovh-test-compatibility.md).
+
 ## Infrastructure
 For infrastructure-related configurations and scripts, refer to [infra/readme.md](infra/readme.md)

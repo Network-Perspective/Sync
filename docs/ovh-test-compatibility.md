@@ -10,7 +10,7 @@ The owner has since staged the separate OVH project, and the earlier HashiCorp `
 
 ## Implemented boundary
 
-- `Database__Provider=PostgreSql` selects Npgsql EF Core 8.0.11 / Npgsql 8.0.6 for the existing unit of work, and PostgreSQL for the existing Quartz 3.18.2 persistent store. SQL Server remains the default; unknown provider names fail. No concurrency, scheduler ID, start delay, job protocol or public `/ws/v1/...` routes changed.
+- `Database__Provider=PostgreSql` selects Npgsql EF Core 10.0.4 / Npgsql 10.0.4 for the existing unit of work, and PostgreSQL for the existing Quartz 3.18.2 persistent store. SQL Server remains the default; unknown provider names fail. No concurrency, scheduler ID, start delay, job protocol or public `/ws/v1/...` routes changed.
 - PostgreSQL never registers `DbInitializerHostedService`; direct `UnitOfWork.MigrateAsync` also rejects PostgreSQL, preventing SQL Server migration-history execution. SQL Server startup/migrations remain unchanged.
 - Orchestrator's `--ovh-schema-script` emits transactional, create-only PostgreSQL application DDL plus fresh version-matched Quartz tables, then exits **before host/configuration/vault/scheduler creation**. It does not connect to or create a database. Quartz's destructive upstream DROP preamble is removed; its Apache license is included. Repeat application fails rather than replacing state. There is no PostgreSQL upgrade/import runner or EF baseline history yet.
 - PostgreSQL dates are `timestamp with time zone`: source/application UTC clock values returned as `Unspecified` are tagged UTC, Local values normalize to UTC, and reads return UTC. PostgreSQL's microsecond precision, source collation/name uniqueness and import timestamp assumptions still need explicit migration acceptance.
@@ -52,7 +52,7 @@ The owner chose the smaller compatibility change: one Orchestrator and workers o
 For **offline inspection only**, after building Orchestrator:
 
 ```sh
-dotnet src/SingleContainer/Orchestrator/NetworkPerspective.Sync.Orchestrator/bin/Release/net8.0/NetworkPerspective.Sync.Orchestrator.dll --ovh-schema-script > /tmp/sync-postgresql-baseline.sql
+dotnet src/SingleContainer/Orchestrator/NetworkPerspective.Sync.Orchestrator/bin/Release/net10.0/NetworkPerspective.Sync.Orchestrator.dll --ovh-schema-script > /tmp/sync-postgresql-baseline.sql
 ```
 
 Execution is a separate operator action, not startup/Argo/CI: review the exact emitted script/image digest; approve destination; prepare an **empty isolated Sync database**, agreed collation, DDL owner and narrower runtime role; fence other writers and preserve recoverable state; apply transactionally with error-stop. No SQL Server Quartz rows are copied. Later upgrades require new reviewed scripts, not rerunning this baseline.
@@ -61,7 +61,7 @@ Execution is a separate operator action, not startup/Argo/CI: review the exact e
 
 ## Validation actually run
 
-.NET SDK 8.0.133; explicitly authorized NuGet restores used `--source https://api.nuget.org/v3/index.json -p:NuGetAudit=false`. No whole-solution live integration suite was run. After generalizing primary-provider selection, **66 Worker + 28 Orchestrator + 42 application = 136 affected Release tests passed** using the three-project loop below. The earlier PostgreSQL run passed **12 tests**, including the disposable integration test below; it was not repeated for these vault-only changes.
+Historical validation before the .NET 10 upgrade: .NET SDK 8.0.133; explicitly authorized NuGet restores used `--source https://api.nuget.org/v3/index.json -p:NuGetAudit=false`. No whole-solution live integration suite was run. After generalizing primary-provider selection, **66 Worker + 28 Orchestrator + 42 application = 136 affected Release tests passed** using the three-project loop below. The earlier PostgreSQL run passed **12 tests**, including the disposable integration test below; it was not repeated for these vault-only changes.
 
 ```sh
 # Each of these three exact projects: restore first as above, then the same Release command.
@@ -84,9 +84,9 @@ KV2 tests use a recording HTTP handler, never a listening/live service: latest-v
 
 ## Image inputs and review-only CI
 
-Unchanged build inputs: repository **`src/` is the Docker context**, `src/Orchestrator.Dockerfile` and `src/Worker.Dockerfile`; .NET SDK/ASP.NET 8.0 base images; Release output; both final images use UID 1000. Only Worker accepts `VERSION`; the draft uses `1.0.0-ovh.<run-number>+<source-SHA>`. Existing local Core OpenAPI input is used for code generation; runtime `UseBaseUrl:false` and HTTP BaseAddress support remain. No CLI/Helm/standalone connector image is published by the OVH draft.
+Unchanged build inputs: repository **`src/` is the Docker context**, `src/Orchestrator.Dockerfile` and `src/Worker.Dockerfile`; .NET SDK/ASP.NET 10.0 base images; Release output; both final images use UID 1000. Only Worker accepts `VERSION`; the draft uses `1.0.0-ovh.<run-number>+<source-SHA>`. Existing local Core OpenAPI input is used for code generation; runtime `UseBaseUrl:false` and HTTP BaseAddress support remain. No CLI/Helm/standalone connector image is published by the OVH draft.
 
-`.github/workflows/ovh-images.yml` is **review-only, not run**. It targets pushes/PRs to `ovh/main` and manual dispatch. Four scoped test projects plus opt-in synthetic PostgreSQL gate publication. Unlike local dependency preparation, CI restore enables transitive moderate/high/critical NuGet auditing and treats restore warnings as errors. Audit failures must be resolved, not bypassed. It does not claim full-solution/customer-provider acceptance.
+`.github/workflows/ovh-images.yml` is **review-only, not run**. It targets pushes/PRs to `ovh/main` and manual dispatch. Four scoped test projects plus opt-in synthetic PostgreSQL gate publication. Unlike local dependency preparation, CI restore enables transitive low/moderate/high/critical NuGet auditing and treats restore warnings as errors. Audit failures must be resolved, not bypassed. It does not claim full-solution/customer-provider acceptance.
 
 Publication requires successful tests, exact `refs/heads/ovh/main`, a non-PR event and GitHub environment **`ovh-publish`**. Restrict that environment to `ovh/main` and protect branch/workflow changes; omit required reviewers/wait timers for the owner-selected unattended release route. Supply environment **secrets** `OVH_REGISTRY_HOST` (bare lowercase DNS hostname), `OVH_REGISTRY_PROJECT` (one project name), `OVH_REGISTRY_USERNAME` and `OVH_REGISTRY_PASSWORD` for a project-scoped push robot. Host/project are intentionally secrets too, so GitHub masks their values in logs. This job receives no deployment-repository, cloud-admin or Kubernetes write credentials.
 

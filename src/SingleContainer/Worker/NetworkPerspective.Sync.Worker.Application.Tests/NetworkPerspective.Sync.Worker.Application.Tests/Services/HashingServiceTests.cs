@@ -65,7 +65,7 @@ public class HashingServiceTests
         var secretRepositoryMock = new Mock<IVault>();
 
         secretRepositoryMock
-            .Setup(x => x.GetSecretAsync(string.Format(Keys.HashingKey), It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetSecretAsync(Keys.HashingKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new NetworkCredential(string.Empty, hashingKey).SecurePassword);
 
         var hashingServiceFactory = new HashAlgorithmFactory(secretRepositoryMock.Object, NullLogger<HashAlgorithmFactory>.Instance);

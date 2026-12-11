@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
       - name: Restore and test the Orchestrator and bundled Worker
         shell: bash
         run: |
@@ -37,8 +37,8 @@ jobs:
             src/SingleContainer/Orchestrator/NetworkPerspective.Sync.Orchestrator.Persistence.Tests/NetworkPerspective.Sync.Orchestrator.Persistence.Tests.csproj
           )
           for project in "${projects[@]}"; do
-            dotnet restore "$project" --source https://api.nuget.org/v3/index.json \
-              -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=moderate -p:TreatWarningsAsErrors=true
+            dotnet restore "$project" --source https://api.nuget.org/v3/index.json --force-evaluate --no-http-cache \
+              -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror
             dotnet test "$project" --no-restore --configuration Release --filter 'SkipInCi!=true'
           done
       - name: Explicit local PostgreSQL 18 compatibility test
