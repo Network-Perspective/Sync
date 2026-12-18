@@ -54,8 +54,21 @@ stages:
         tags: |
           $(tag)
           latest
+    - bash: |
+        set -eu
+        docker image inspect "$(containerRegistry)/connectors/worker:$(tag)" >/dev/null || {
+          echo "##[error]Check that the Docker service connection targets the configured ACR login server."
+          exit 1
+        }
+        getent ahosts "$(containerRegistry)" >/dev/null || {
+          echo "##[error]The build agent cannot resolve the ACR login server. Check agent DNS and registry networking."
+          exit 1
+        }
+      displayName: Verify ACR target and agent DNS
+      retryCountOnTaskFailure: 3
     - task: Docker@2
       displayName: Push Worker
+      retryCountOnTaskFailure: 3
       inputs:
         command: push
         repository: 'connectors/worker'
@@ -64,11 +77,21 @@ stages:
           $(tag)
           latest
     - task: Docker@2
-      displayName: Build and push Orchestrator
+      displayName: Build Orchestrator
       inputs:
-        command: buildAndPush
+        command: build
         repository: 'connectors/orchestrator'
         dockerfile: '$(Build.SourcesDirectory)/src/Orchestrator.Dockerfile'
+        containerRegistry: $(dockerRegistryServiceConnection)
+        tags: |
+          $(tag)
+          latest
+    - task: Docker@2
+      displayName: Push Orchestrator
+      retryCountOnTaskFailure: 3
+      inputs:
+        command: push
+        repository: 'connectors/orchestrator'
         containerRegistry: $(dockerRegistryServiceConnection)
         tags: |
           $(tag)

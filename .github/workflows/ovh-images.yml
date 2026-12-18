@@ -1,11 +1,10 @@
-# Review-only until the owner approves and pushes this workflow to ovh/main.
 name: OVH Sync images
 
 on:
   push:
-    branches: ['ovh/main']
+    branches: ['master']
   pull_request:
-    branches: ['ovh/main']
+    branches: ['master']
   workflow_dispatch:
 
 permissions:
@@ -56,7 +55,7 @@ jobs:
 
   publish:
     needs: test
-    if: github.ref == 'refs/heads/ovh/main' && github.event_name != 'pull_request' && needs.test.result == 'success'
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request' && needs.test.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: ovh-publish
@@ -141,7 +140,7 @@ jobs:
 
   notify:
     needs: publish
-    if: github.ref == 'refs/heads/ovh/main' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
     environment: ovh-release
     runs-on: ubuntu-24.04
     timeout-minutes: 5
