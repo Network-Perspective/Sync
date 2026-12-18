@@ -15,9 +15,8 @@ variables:
 steps:
 - task: UseDotNet@2
   inputs:
-    version: '8.x'
-    includePreviewVersions: true # Required for preview versions
-  
+    version: '10.x'
+
 - task: DotNetCoreCLI@2
   displayName: 'dotnet format'
   inputs:
@@ -38,8 +37,8 @@ steps:
   inputs:
     targetType: 'inline'
     script: |
-      dotnet list ./src/NetworkPerspective.Sync.sln package --vulnerable --include-transitive 2>&1 | tee audit.log
-      grep -i -q  -e critical -e high -e moderate audit.log && exit 1 || exit 0    
+      dotnet restore src/NetworkPerspective.Sync.sln --force-evaluate --no-http-cache \
+        -p:NuGetAudit=true -p:NuGetAuditMode=all -p:NuGetAuditLevel=low -warnaserror
 
 - task: DotNetCoreCLI@2
   displayName: 'dotnet test'

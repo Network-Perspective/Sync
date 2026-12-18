@@ -1,14 +1,14 @@
 {
-  "runtime": "Net80",
+  "runtime": "Net100",
   "defaultVariables": null,
   "documentGenerator": {
     "aspNetCoreToOpenApi": {
       "project": "$(input)",
       "msBuildProjectExtensionsPath": null,
-      "configuration": null,
+      "configuration": "$(configuration)",
       "runtime": null,
       "targetFramework": null,
-      "noBuild": false,
+      "noBuild": true,
       "verbose": true,
       "workingDirectory": null,
       "requireParametersWithoutDefault": false,

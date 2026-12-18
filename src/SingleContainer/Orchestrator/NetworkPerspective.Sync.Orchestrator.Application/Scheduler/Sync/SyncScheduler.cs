@@ -109,6 +109,9 @@ internal class SyncScheduler : ISyncScheduler
 
         var triggerKey = CreateTriggerKey(connectorId);
 
+        if (!await scheduler.CheckExists(triggerKey, stoppingToken))
+            await AddOrReplaceAsync(connectorId, stoppingToken);
+
         await scheduler.ResumeTrigger(triggerKey, stoppingToken);
 
         var nextExecutionTime = (await scheduler.GetTrigger(triggerKey, stoppingToken)).GetNextFireTimeUtc();
