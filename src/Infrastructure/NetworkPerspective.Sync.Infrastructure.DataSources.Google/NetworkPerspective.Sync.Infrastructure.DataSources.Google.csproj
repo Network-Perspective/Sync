@@ -5,17 +5,17 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="Google.Apis.Admin.Directory.directory_v1" Version="1.75.0.4168" />
-        <PackageReference Include="Google.Apis.Auth" Version="1.75.0" />
-        <PackageReference Include="Google.Apis.Calendar.v3" Version="1.75.0.4182" />
-        <PackageReference Include="Google.Apis.Gmail.v1" Version="1.74.0.4162" />
-        <PackageReference Include="Google.Cloud.Iam.Admin.V1" Version="2.5.0" />
+        <PackageReference Include="Google.Apis.Admin.Directory.directory_v1" Version="1.78.0.4325" />
+        <PackageReference Include="Google.Apis.Auth" Version="1.80.0" />
+        <PackageReference Include="Google.Apis.Calendar.v3" Version="1.79.0.4358" />
+        <PackageReference Include="Google.Apis.Gmail.v1" Version="1.79.0.4352" />
+        <PackageReference Include="Google.Cloud.Iam.Admin.V1" Version="2.6.0" />
         <PackageReference Include="Google.Cloud.Iam.V1" Version="3.5.0" />
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="10.0.16" />
         <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
         <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.16" />
-        <PackageReference Include="MimeKit" Version="4.17.0" />
-        <PackageReference Include="Polly" Version="8.7.0" />
+        <PackageReference Include="MimeKit" Version="4.18.2" />
+        <PackageReference Include="Polly" Version="8.9.1" />
         <PackageReference Include="Scrutor" Version="5.1.2" />
         <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
     </ItemGroup>

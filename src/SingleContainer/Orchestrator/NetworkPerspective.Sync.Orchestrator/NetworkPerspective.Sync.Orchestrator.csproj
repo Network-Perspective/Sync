@@ -10,8 +10,9 @@
         <PackageReference Include="Mapster" Version="7.4.0" />
         <PackageReference Include="Microsoft.ApplicationInsights.AspNetCore" Version="2.23.0" />
         <PackageReference Include="Microsoft.Extensions.Http.Polly" Version="10.0.16" />
-        <PackageReference Include="Microsoft.OpenApi" Version="1.6.29" />
-        <PackageReference Include="NSwag.AspNetCore" Version="14.7.1" />
+        <PackageReference Include="Microsoft.OpenApi" Version="1.6.31" />
+        <PackageReference Include="NSwag.AspNetCore" Version="14.8.0" />
+        <PackageReference Include="YamlDotNet" Version="18.1.2" />
         <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
         <PackageReference Include="Swashbuckle.AspNetCore" Version="6.9.0" />
         <PackageReference Include="Swashbuckle.AspNetCore.Annotations" Version="6.9.0" />
