@@ -11,7 +11,7 @@
         <PackageReference Include="Microsoft.Extensions.Http.Polly" Version="10.0.16" />
         <PackageReference Include="Microsoft.Graph" Version="5.105.0" />
         <PackageReference Include="Microsoft.Kiota.Abstractions" Version="1.22.2" />
-        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.25.0" />
+        <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.26.0" />
         <!-- Security floor for IdentityModel's transitive cryptography dependency. -->
         <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     </ItemGroup>
